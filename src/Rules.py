@@ -30,6 +30,7 @@ if TYPE_CHECKING and use_rulebuilder:
     import rule_builder.rules
 
 FUNCTION_REGEX = re.compile(r'\{(\w+)\((.*?)\)\}')
+FUNCTION_REPLACEMENT_REGEX = re.compile(r'\{\{Function\#(\d+)\}\}')
 ITEM_REGEX = re.compile(r'\|(@?)([^|]+?)(\:[^:|]+)?\|')
 AND_REGEX = re.compile(r'\s?\bAND\b\s?', re.IGNORECASE)
 OR_REGEX = re.compile(r'\s?\bOR\b\s?', flags=re.IGNORECASE)
@@ -162,6 +163,93 @@ def set_rules(world: "ManualWorld", multiworld: MultiWorld, player: int):
         if requires_list == "":
             return rule_builder.rules.True_()
 
+        area_type = "region" if area.get("is_region",False) else "location"
+        area_name = area.get("name", f"unknown with these parameters: {area}")
+
+        custom_rules: list[Rule] = []
+        def recursively_handle_custom_rules(partial: str|None, recursionDepth: int = 0) -> str|None:
+            if partial is None:
+                return None
+            found_functions = FUNCTION_REGEX.search(partial)
+            if found_functions:
+                if recursionDepth > world.rules_functions_maximum_recursion:
+                    logging.warning(f"Warning: One or more functions in {area_type} '{area_name}'s requires looped too many time (maximum recursion is {world.rules_functions_maximum_recursion}) \
+                                    \n    As of this Warning at least the following function is waiting to run: {found_functions.group(1)} \
+                                    \n    And the currently processed requires look like this: '{partial}'")
+                else:
+                    for match in re.finditer(FUNCTION_REGEX, partial):
+                        rule: Rule | None = None
+                        if partial is None:
+                            # By returning None, we're saying "This entire requires string can't be done with a Rule.  Fall back to the pre-rb lambdas"
+                            return None
+                        func_name = match.group(1)
+                        func_args = match.group(2).split(",")
+
+                        if match.group(0) not in partial:
+                            # already done all of them
+                            continue
+                        if func_args == ['']:
+                            func_args.pop()
+
+                        func = globals().get(func_name)
+
+                        if func is None:
+                            func = getattr(Rules, func_name, None)
+
+                        if not callable(func):
+                            logging.warning(f'Invalid function "{func_name}" in {area_type} "{area_name}".')
+                            return None
+
+                        rule_class = None
+                        search = [
+                            (rule_builder.rules.DEFAULT_RULES, func_name),
+                            (globals(), func_name + "Rule"),
+                            (globals(), func_name),
+                            (Rules, func_name + "Rule"),
+                            (Rules, func_name),
+                        ]
+                        was_str = False
+                        for ns, name in search:
+                            if isinstance(ns, dict):
+                                func = ns.get(name)
+                            else:
+                                func = getattr(ns, name, None)
+
+                            if func and inspect.signature(func).return_annotation is str:
+                                # I'm assuming that functions that return strings don't need states.
+                                convert_req_function_args(None, func, func_args, area['name'], world)
+                                result: str = str(func(*func_args))
+
+                                partial = partial.replace(match.group(0), result)
+                                partial = recursively_handle_custom_rules(partial, recursionDepth)
+                                was_str = True
+                                break
+                                # rule = recursively_tokenize_manual_rule(func(*func_args))
+
+                            if func and inspect.isclass(func) and issubclass(func, rule_builder.rules.Rule):
+                                convert_req_function_args(None, func, func_args, area['name'], world)
+                                rule_class = func
+                                break
+
+                        if was_str or partial is None:
+                            continue
+                        if rule is None:
+                            if not rule_class:
+                                logging.warning(f'Warning: Could not find Rule implementation of {func_name}.')
+                                return None
+
+                            rule = rule_class(*func_args)
+                        id = len(custom_rules)
+                        custom_rules.append(rule)
+                        partial = partial.replace(match.group(0), f"{{{{Function#{id}}}}}")
+
+                partial = recursively_handle_custom_rules(partial, recursionDepth + 1)
+            return partial
+
+        requires_list = recursively_handle_custom_rules(requires_list)
+        if requires_list is None:
+            return None
+
         def recursively_tokenize_manual_rule(partial: str) -> "rule_builder.rules.Rule | None":
             if not partial:
                 return rule_builder.rules.True_()
@@ -183,57 +271,13 @@ def set_rules(world: "ManualWorld", multiworld: MultiWorld, player: int):
                 else:
                     rule = rule_builder.rules.Has(item_name, count)
                 remaining = partial[len(match.group(0)):]
-            elif match := FUNCTION_REGEX.match(partial):
-                func_name = match.group(1)
-                func_args = match.group(2).split(",")
-                if func_args == ['']:
-                    func_args.pop()
 
-                rule_class = None
-                search = [
-                    (rule_builder.rules.DEFAULT_RULES, func_name),
-                    (globals(), func_name + "Rule"),
-                    (globals(), func_name),
-                    (Rules, func_name + "Rule"),
-                    (Rules, func_name),
-                ]
-                for ns, name in search:
-                    if isinstance(ns, dict):
-                        func = ns.get(name)
-                    else:
-                        func = getattr(ns, name, None)
-
-                    if func and inspect.isclass(func) and issubclass(func, rule_builder.rules.Rule):
-                        convert_req_function_args(None, func, func_args, area['name'], world)
-                        rule_class = func
-                        break
-
-                    if func and inspect.signature(func).return_annotation is str:
-                        # I'm assuming that functions that return strings don't need states.
-                        convert_req_function_args(None, func, func_args, area['name'], world)
-                        rule = recursively_tokenize_manual_rule(func(*func_args))
-                        break
-
-                if rule is None:
-                    if not rule_class:
-                        logging.warning(f'Warning: Could not find Rule implementation of {func_name}.')
-                        # By returning None, we're saying "This entire requires string can't be done with a Rule.  Fall back to the pre-rb lambdas"
-                        return None
-
-                    rule = rule_class(*func_args)
+            elif match := FUNCTION_REPLACEMENT_REGEX.match(partial):
+                func_id = int(match.group(1))
+                rule = custom_rules[func_id]
                 remaining = partial[len(match.group(0)):]
+
             elif partial[0] == "(":
-                func_founds: list[str] = []
-                for match in FUNCTION_REGEX.finditer(partial):
-                    if match.group(0) not in partial:
-                        # already done all of them
-                        continue
-
-                    func_founds.append(match.group(0))
-                    # looks like : {{Function#0}}
-                    id = len(func_founds) - 1
-                    partial = partial.replace(match.group(0), f"{{{{Function#{id}}}}}")
-
                 inner = ''
                 queue = list(partial[1:])
                 stack = 1
@@ -249,12 +293,8 @@ def set_rules(world: "ManualWorld", multiworld: MultiWorld, player: int):
                     else:
                         inner += c
                 remaining = "".join(queue)
-
-                for id, func in enumerate(func_founds):
-                    remaining = remaining.replace(f"{{{{Function#{id}}}}}", func)
-                    inner = inner.replace(f"{{{{Function#{id}}}}}", func)
-
                 rule = recursively_tokenize_manual_rule(inner)
+
             else:
                 logging.warning(f'Warning: Could not convert {partial} into a Rule')
                 return None
