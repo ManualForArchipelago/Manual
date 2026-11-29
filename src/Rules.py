@@ -39,7 +39,7 @@ class LogicErrorSource(IntEnum):
     INFIX_TO_POSTFIX = 1
     """includes more closing parentheses than opening (but not the opposite)"""
     EVALUATE_POSTFIX = 2
-    """ includes missing pipes and missing value on either side of AND/OR"""
+    """includes missing pipes and missing value on either side of AND/OR"""
     EVALUATE_STACK_SIZE = 3
     """includes missing curly brackets"""
 
@@ -173,9 +173,9 @@ def set_rules(world: "ManualWorld", multiworld: MultiWorld, player: int):
             found_functions = FUNCTION_REGEX.search(partial)
             if found_functions:
                 if recursionDepth > world.rules_functions_maximum_recursion:
-                    raise RecursionError(f"Warning: One or more functions in {area_type} '{area_name}'s requires looped too many time (maximum recursion is {world.rules_functions_maximum_recursion}) \
+                    raise RecursionError(f"One or more functions in {area_type} '{area_name}'s requires looped too many time (maximum recursion is {world.rules_functions_maximum_recursion}) \
                                         \n    As of this Warning at least the following function is waiting to run: {found_functions.group(1)} \
-                                        \n    And the currently processed requires look like this: '{partial}'")
+                                        \n    And the currently unprocessed requirement look like this: '{partial}'")
                 else:
                     for match in re.finditer(FUNCTION_REGEX, partial):
                         rule: Rule | None = None
@@ -330,7 +330,7 @@ def set_rules(world: "ManualWorld", multiworld: MultiWorld, player: int):
                 remaining = ''
 
             if remaining:
-                raise ValueError(f'Unexpected token `{remaining}` in {area["name"]} rule')
+                raise construct_logic_error(area, LogicErrorSource.EVALUATE_POSTFIX)
             return rule
 
         return recursively_tokenize_manual_rule(requires_list)
