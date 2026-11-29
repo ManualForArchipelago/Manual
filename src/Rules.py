@@ -239,9 +239,9 @@ def set_rules(world: "ManualWorld", multiworld: MultiWorld, player: int):
                                 return None
 
                             rule = rule_class(*func_args)
-                        id = len(func_founds)
+                        func_id = len(func_founds)
                         func_founds.append(rule)
-                        partial = partial.replace(match.group(0), f"{{{{Function#{id}}}}}")
+                        partial = partial.replace(match.group(0), f"{{{{Function#{func_id}}}}}")
 
                 partial = recursively_handle_custom_rules(partial, recursionDepth + 1)
             return partial
