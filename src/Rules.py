@@ -173,9 +173,9 @@ def set_rules(world: "ManualWorld", multiworld: MultiWorld, player: int):
             found_functions = FUNCTION_REGEX.search(partial)
             if found_functions:
                 if recursionDepth > world.rules_functions_maximum_recursion:
-                    logging.warning(f"Warning: One or more functions in {area_type} '{area_name}'s requires looped too many time (maximum recursion is {world.rules_functions_maximum_recursion}) \
-                                    \n    As of this Warning at least the following function is waiting to run: {found_functions.group(1)} \
-                                    \n    And the currently processed requires look like this: '{partial}'")
+                    raise RecursionError(f"Warning: One or more functions in {area_type} '{area_name}'s requires looped too many time (maximum recursion is {world.rules_functions_maximum_recursion}) \
+                                        \n    As of this Warning at least the following function is waiting to run: {found_functions.group(1)} \
+                                        \n    And the currently processed requires look like this: '{partial}'")
                 else:
                     for match in re.finditer(FUNCTION_REGEX, partial):
                         rule: Rule | None = None
@@ -188,6 +188,7 @@ def set_rules(world: "ManualWorld", multiworld: MultiWorld, player: int):
                         if match.group(0) not in partial:
                             # already done all of them
                             continue
+
                         if func_args == ['']:
                             func_args.pop()
 
@@ -197,8 +198,7 @@ def set_rules(world: "ManualWorld", multiworld: MultiWorld, player: int):
                             func = getattr(Rules, func_name, None)
 
                         if not callable(func):
-                            logging.warning(f'Invalid function "{func_name}" in {area_type} "{area_name}".')
-                            return None
+                            raise ValueError(f'Invalid function "{func_name}" in {area_type} "{area_name}".')
 
                         rule_class = None
                         search = [
@@ -224,7 +224,6 @@ def set_rules(world: "ManualWorld", multiworld: MultiWorld, player: int):
                                 partial = recursively_handle_custom_rules(partial, recursionDepth)
                                 was_str = True
                                 break
-                                # rule = recursively_tokenize_manual_rule(func(*func_args))
 
                             if func and inspect.isclass(func) and issubclass(func, rule_builder.rules.Rule):
                                 convert_req_function_args(None, func, func_args, area['name'], world)
@@ -233,6 +232,7 @@ def set_rules(world: "ManualWorld", multiworld: MultiWorld, player: int):
 
                         if was_str or partial is None:
                             continue
+
                         if rule is None:
                             if not rule_class:
                                 logging.warning(f'Warning: Could not find Rule implementation of {func_name}.')
