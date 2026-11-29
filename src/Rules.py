@@ -250,54 +250,66 @@ def set_rules(world: "ManualWorld", multiworld: MultiWorld, player: int):
         if requires_list is None:
             return None
 
-        def recursively_tokenize_manual_rule(partial: str) -> "rule_builder.rules.Rule | None":
+        def recursively_tokenize_manual_rule(partial: str, rule: Rule | None = None) -> "rule_builder.rules.Rule | None":
             if not partial:
                 return rule_builder.rules.True_()
-            rule: Rule | None = None
+
             remaining = ''
             partial = partial.strip()
-            if match := ITEM_REGEX.match(partial):
-                is_category = bool(match.group(1))
-                item_name = match.group(2)
-                item_count = (str(match.group(3) or "1")).lstrip(':')
 
-                if item_count.isnumeric():
-                    count = int(item_count)
-                else:
-                    item_name, count = evaluate_nonnumeric_count(match.group(0), item_name, item_count, is_category, area)
-
-                if is_category:
-                    rule = rule_builder.rules.HasFromList(*world.item_and_event_name_groups.get(item_name, set()), count=count)
-                else:
-                    rule = rule_builder.rules.Has(item_name, count)
-                remaining = partial[len(match.group(0)):]
-
-            elif match := FUNCTION_REPLACEMENT_REGEX.match(partial):
-                func_id = int(match.group(1))
-                rule = func_founds[func_id]
-                remaining = partial[len(match.group(0)):]
-
-            elif partial[0] == "(":
-                inner = ''
-                queue = list(partial[1:])
-                stack = 1
-                while stack > 0:
-                    if not queue:
-                        raise construct_logic_error(area, LogicErrorSource.INFIX_TO_POSTFIX)
-
-                    c = queue.pop(0)
-                    if c == "(":
-                        stack += 1
-                    elif c == ")":
-                        stack -= 1
-                    else:
-                        inner += c
-                remaining = "".join(queue)
-                rule = recursively_tokenize_manual_rule(inner)
+            if rule is not None:
+                # Parentheses handling
+                remaining = partial
+                print(f"Nico {area_name} did the thing")
 
             else:
-                logging.warning(f'Warning: Could not convert {partial} into a Rule')
-                return None
+                if match := ITEM_REGEX.match(partial):
+                    is_category = bool(match.group(1))
+                    item_name = match.group(2)
+                    item_count = (str(match.group(3) or "1")).lstrip(':')
+
+                    if item_count.isnumeric():
+                        count = int(item_count)
+                    else:
+                        item_name, count = evaluate_nonnumeric_count(match.group(0), item_name, item_count, is_category, area)
+
+                    if is_category:
+                        rule = rule_builder.rules.HasFromList(*world.item_and_event_name_groups.get(item_name, set()), count=count)
+                    else:
+                        rule = rule_builder.rules.Has(item_name, count)
+                    remaining = partial[len(match.group(0)):]
+
+                elif match := FUNCTION_REPLACEMENT_REGEX.match(partial):
+                    func_id = int(match.group(1))
+                    rule = func_founds[func_id]
+                    remaining = partial[len(match.group(0)):]
+
+                elif partial[0] == "(":
+                    inner = ''
+                    queue = list(partial[1:])
+                    stack = 1
+                    while stack > 0:
+                        if not queue:
+                            raise construct_logic_error(area, LogicErrorSource.INFIX_TO_POSTFIX)
+
+                        c = queue.pop(0)
+                        if c == "(":
+                            stack += 1
+                        elif c == ")":
+                            stack -= 1
+                            # pass the current rule so OR/AND works correctly
+                            result = recursively_tokenize_manual_rule(inner, rule)
+                            if result is None: return None
+                            inner = ""
+                            rule = result
+
+                        else:
+                            inner += c
+                    remaining = "".join(queue)
+
+                else:
+                    logging.warning(f'Warning: Could not convert {partial} into a Rule')
+                    return None
 
             if rule is None:
                 return None
