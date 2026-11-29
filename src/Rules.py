@@ -166,7 +166,7 @@ def set_rules(world: "ManualWorld", multiworld: MultiWorld, player: int):
         area_type = "region" if area.get("is_region",False) else "location"
         area_name = area.get("name", f"unknown with these parameters: {area}")
 
-        custom_rules: list[Rule] = []
+        func_founds: list[Rule] = []
         def recursively_handle_custom_rules(partial: str|None, recursionDepth: int = 0) -> str|None:
             if partial is None:
                 return None
@@ -239,8 +239,8 @@ def set_rules(world: "ManualWorld", multiworld: MultiWorld, player: int):
                                 return None
 
                             rule = rule_class(*func_args)
-                        id = len(custom_rules)
-                        custom_rules.append(rule)
+                        id = len(func_founds)
+                        func_founds.append(rule)
                         partial = partial.replace(match.group(0), f"{{{{Function#{id}}}}}")
 
                 partial = recursively_handle_custom_rules(partial, recursionDepth + 1)
@@ -274,7 +274,7 @@ def set_rules(world: "ManualWorld", multiworld: MultiWorld, player: int):
 
             elif match := FUNCTION_REPLACEMENT_REGEX.match(partial):
                 func_id = int(match.group(1))
-                rule = custom_rules[func_id]
+                rule = func_founds[func_id]
                 remaining = partial[len(match.group(0)):]
 
             elif partial[0] == "(":
