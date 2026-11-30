@@ -28,34 +28,34 @@ def set_world_description(base_doc: str) -> str:
     return base_doc
 
 
-def set_world_webworld(web: WebWorld) -> WebWorld:
+def set_world_webworld(web: ManualWeb) -> ManualWeb:
     from .Options import make_options_group
-    if meta_table.get("docs", {}).get("web", {}):
-        Web_Config = meta_table["docs"]["web"]
 
-        web.theme = Web_Config.get("theme", web.theme)
-        web.game_info_languages = Web_Config.get("game_info_languages", web.game_info_languages)
-        web.options_presets = Web_Config.get("options_presets", web.options_presets)
-        web.options_page = Web_Config.get("options_page", web.options_page)
-        web.option_groups = make_options_group()
-        if hasattr(web, 'bug_report_page'):
-            web.bug_report_page = Web_Config.get("bug_report_page", web.bug_report_page)
-        else:
-            web.bug_report_page = Web_Config.get("bug_report_page", None)
+    Web_Config = meta_table.setdefault("docs", {}).setdefault("web", {})
 
-        if Web_Config.get("tutorials", []):
-            tutorials = []
-            for tutorial in Web_Config.get("tutorials", []):
-                # Converting json to Tutorials
-                tutorials.append(Tutorial(
-                    tutorial.get("name", "Multiworld Setup Guide"),
-                    tutorial.get("description", "A guide to setting up manual game integration for Archipelago multiworld games."),
-                    tutorial.get("language", "English"),
-                    tutorial.get("file_name", "setup_en.md"),
-                    tutorial.get("link", "setup/en"),
-                    tutorial.get("authors", [game_table.get("creator")])
-                ))
-            web.tutorials = tutorials
+    web.theme = Web_Config.get("theme", web.theme)
+    web.game_info_languages = Web_Config.get("game_info_languages", web.game_info_languages)
+    web.options_presets = Web_Config.get("options_presets", web.options_presets)
+    web.options_page = Web_Config.get("options_page", web.options_page)
+    ManualWeb.option_groups = make_options_group()
+    if hasattr(web, 'bug_report_page'):
+        web.bug_report_page = Web_Config.get("bug_report_page", web.bug_report_page)
+    else:
+        web.bug_report_page = Web_Config.get("bug_report_page", None)
+
+    if Web_Config.get("tutorials", []):
+        tutorials = []
+        for tutorial in Web_Config.get("tutorials", []):
+            # Converting json to Tutorials
+            tutorials.append(Tutorial(
+                tutorial.get("name", "Multiworld Setup Guide"),
+                tutorial.get("description", "A guide to setting up manual game integration for Archipelago multiworld games."),
+                tutorial.get("language", "English"),
+                tutorial.get("file_name", "setup_en.md"),
+                tutorial.get("link", "setup/en"),
+                tutorial.get("authors", [game_table.get("creator")])
+            ))
+        web.tutorials = tutorials
     return web
 
 #################
