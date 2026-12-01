@@ -167,7 +167,7 @@ def set_rules(world: "ManualWorld", multiworld: MultiWorld, player: int):
         area_name = area.get("name", f"unknown with these parameters: {area}")
 
         func_founds: list[Rule] = []
-        def recursively_handle_custom_rules(partial: str|None, recursionDepth: int = 0) -> str|None:
+        def recursively_handle_requirement_functions(partial: str|None, recursionDepth: int = 0) -> str|None:
             if partial is None:
                 return None
             found_functions = FUNCTION_REGEX.search(partial)
@@ -221,7 +221,7 @@ def set_rules(world: "ManualWorld", multiworld: MultiWorld, player: int):
                                 result: str = str(func(*func_args))
 
                                 partial = partial.replace(match.group(0), result)
-                                partial = recursively_handle_custom_rules(partial, recursionDepth)
+                                partial = recursively_handle_requirement_functions(partial, recursionDepth)
                                 was_str = True
                                 break
 
@@ -243,10 +243,10 @@ def set_rules(world: "ManualWorld", multiworld: MultiWorld, player: int):
                         func_founds.append(rule)
                         partial = partial.replace(match.group(0), f"{{{{Function#{func_id}}}}}")
 
-                partial = recursively_handle_custom_rules(partial, recursionDepth + 1)
+                partial = recursively_handle_requirement_functions(partial, recursionDepth + 1)
             return partial
 
-        requires_list = recursively_handle_custom_rules(requires_list)
+        requires_list = recursively_handle_requirement_functions(requires_list)
         if requires_list is None:
             return None
 
