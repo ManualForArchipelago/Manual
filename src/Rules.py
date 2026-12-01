@@ -260,7 +260,6 @@ def set_rules(world: "ManualWorld", multiworld: MultiWorld, player: int):
             if rule is not None:
                 # Parentheses handling
                 remaining = partial
-                print(f"Nico {area_name} did the thing")
 
             else:
                 if match := ITEM_REGEX.match(partial):
