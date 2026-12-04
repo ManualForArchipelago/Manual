@@ -296,12 +296,12 @@ def set_rules(world: "ManualWorld", multiworld: MultiWorld, player: int):
                             stack += 1
                         elif c == ")":
                             stack -= 1
-                            # pass the current rule so OR/AND works correctly
-                            if inner:
+                            # pass the current rule to recursively_tokenize_manual_rule so OR/AND works correctly
+                            if inner.strip():
                                 result = recursively_tokenize_manual_rule(inner, rule)
                                 if result is None: return None
-                                inner = ""
                                 rule = result
+                            inner = ""
 
                         else:
                             inner += c
