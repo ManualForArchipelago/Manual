@@ -1,5 +1,5 @@
 {
-    "$schema": "https://github.com/ManualForArchipelago/Manual/raw/main/schemas/Manual.categories.schema.json",
+    "$schema": "../schemas/Manual.categories.schema.json",
     "Example Logic only category": {
         "hidden": true
     },
