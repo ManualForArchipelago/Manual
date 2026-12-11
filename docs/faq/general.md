@@ -39,9 +39,9 @@ Beyond that, you can make a Manual APWorld of anything, even something that's 18
 
 If your Manual can only be played on the After Dark server, we ask that you use the After Dark tag on your thread.
 
-## My game isn't allowed on AP Main or AD.  Is that allowed?
+## My game is a fangame.  Is that allowed?
 
-No.  All games in AP Manual must be playable in Main or AD to be allowed here.
+Depends.  Is the game allowed in AP Main or AD?  If yes, then it's allowed in AP Manual.  If no, then it's not.  If you're not sure, it's on you to figure out the legality of it.  Each copyright holder must give the green light to be playable in AP servers.
 
 ## What is the difference between a progression item, a useful item, and a filler item?
 - Progression items unlock or help to unlock a location check. Any location can have an important item, so these unlocking items need to be marked as progression.
