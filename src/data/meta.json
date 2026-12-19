@@ -1,5 +1,5 @@
 {
-    "$schema": "https://raw.githubusercontent.com/ManualForArchipelago/Manual/main/schemas/Manual.meta.schema.json",
+    "$schema": "../../schemas/Manual.meta.schema.json",
     "_comment": [ "remove the _ before a non-comment/info property to enable it",
     "For more info use json schemas to get a description and allowed value for every properties",
     "https://github.com/ManualForArchipelago/Manual/blob/main/docs/resources/json-schemas-for-world-devs.md"],
@@ -35,5 +35,14 @@
                 }
             }
         }
+    },
+    "feature_flags": {
+        "_comment": ["Used to force enable/disable features",
+                    "false = disabled",
+                    "true = enabled",
+                    "null/_comment it out to leave it to Manual to choose"],
+        "rule_builder": null,
+        "runGenerationDataValidation": null,
+        "runPreFillDataValidation": null
     }
 }

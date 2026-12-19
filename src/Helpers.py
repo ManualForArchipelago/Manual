@@ -5,7 +5,7 @@ import json
 import re
 
 from BaseClasses import MultiWorld, Item, ItemClassification
-from enum import IntEnum
+from enum import IntEnum, Enum, auto as Enum_auto
 from typing import Optional, List, Union, get_args, get_origin, Any
 from types import GenericAlias
 from worlds.AutoWorld import World
@@ -53,9 +53,37 @@ def clamp(value, min, max):
     else:
         return value
 
+class feature_flag(Enum):
+    rule_builder = Enum_auto()
+    """Should rule_builder be used"""
+    runGenerationDataValidation = Enum_auto()
+    """Should DataValidation be run for stage_assert_generate"""
+    runPreFillDataValidation = Enum_auto()
+    """Should DataValidation be run for pre_fill"""
+
+disabled_features: List[feature_flag] = [feature_flag.rule_builder]
+
+def is_feature_enabled(feature_name: str|feature_flag) -> bool:
+    """Check if a feature has been disabled by us or by devs."""
+    from .Data import meta_table
+    # potentially add a hook here if the data hook is not enough
+    if isinstance(feature_name, feature_flag):
+        feature_name = feature_name.name
+
+    feature_flags: dict[str, bool]|None
+    if (feature_flags := meta_table.get("feature_flags")) is not None:
+        if feature_flags.get(feature_name) is not None:
+            return feature_flags[feature_name]
+
+    feature_flags = {member.name: member not in disabled_features for member in feature_flag}
+    if feature_flags.get(feature_name) is not None:
+        return feature_flags[feature_name]
+
+    return True
+
 def is_category_enabled(multiworld: MultiWorld, player: int, category_name: str) -> bool:
-    from .Data import category_table
     """Check if a category has been disabled by a yaml option."""
+    from .Data import category_table
     hook_result = before_is_category_enabled(multiworld, player, category_name)
     if hook_result is not None:
         return hook_result

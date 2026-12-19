@@ -5,7 +5,7 @@ from worlds.AutoWorld import World
 from BaseClasses import MultiWorld, ItemClassification
 from typing import Any, Counter
 
-from .Helpers import convert_string_to_itemclassification
+from .Helpers import convert_string_to_itemclassification, is_feature_enabled, feature_flag
 
 class ValidationError(Exception):
     pass
@@ -489,6 +489,8 @@ class DataValidation():
 
 
 def runPreFillDataValidation(world: World, multiworld: MultiWorld):
+    if not is_feature_enabled(feature_flag.runPreFillDataValidation):
+        return
     validation_errors: list[ValidationError] = []
 
     # check if there is enough items with values
@@ -502,6 +504,8 @@ def runPreFillDataValidation(world: World, multiworld: MultiWorld):
 
 # Called during stage_assert_generate
 def runGenerationDataValidation(cls) -> None:
+    if not is_feature_enabled(feature_flag.runGenerationDataValidation):
+        return
     validation_errors: list[ValidationError] = []
 
     try: DataValidation.checkForMissingItemNames()

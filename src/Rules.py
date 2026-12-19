@@ -7,7 +7,7 @@ from operator import eq, ge, le
 from .Regions import regionMap
 from .hooks import Rules
 from .Helpers import clamp, is_item_enabled, is_option_enabled, get_option_value, convert_string_to_type,\
-    format_to_valid_identifier, format_state_prog_items_key, ProgItemsCat
+    format_to_valid_identifier, format_state_prog_items_key, ProgItemsCat, is_feature_enabled, feature_flag
 from .Game import game_name
 
 from BaseClasses import MultiWorld, CollectionState, Entrance
@@ -24,7 +24,7 @@ if TYPE_CHECKING:
     from . import ManualWorld
 
 # At some point in the future, we should depreciate the non-RB codepath.  But that's not until at least 0.7.X
-use_rulebuilder = version_tuple >= (0, 6, 7)
+use_rulebuilder = version_tuple >= (0, 6, 7) and is_feature_enabled(feature_flag.rule_builder)
 
 if TYPE_CHECKING and use_rulebuilder:
     import rule_builder.rules

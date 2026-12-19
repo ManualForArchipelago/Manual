@@ -81,6 +81,17 @@
                     }
                 }
             }
+        },
+        "feature_flags": {
+            "description": "A dictionary of feature flags that let you override how Manual turn on (true) and off (false) features or leave them as is (null)",
+            "type": "object",
+            "properties": {
+                "_comment": {"$ref": "#/definitions/comment"},
+                "rule_builder": {"description": "Should rule_builder be used", "type":["boolean", "null"]},
+                "runGenerationDataValidation": {"description": "Should DataValidation be run for stage_assert_generate", "type":["boolean", "null"]},
+                "runPreFillDataValidation": {"description": "Should DataValidation be run for pre_fill", "type":["boolean", "null"]}
+            }
+
         }
     },
     "definitions": {
