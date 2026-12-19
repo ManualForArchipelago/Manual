@@ -1,6 +1,6 @@
 {
     "$schema": "http://json-schema.org/draft-07/schema#",
-    "$id": "https://raw.githubusercontent.com/ManualForArchipelago/Manual/main/schemas/Manual.regions.schema.json",
+    "$id": "https://github.com/ManualForArchipelago/Manual:Manual.regions.schema.json:20261219",
     "description": "Schema for Manual's regions.json",
     "type": "object",
     "properties": {

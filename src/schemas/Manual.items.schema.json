@@ -1,6 +1,6 @@
 {
     "$schema": "http://json-schema.org/draft-07/schema#",
-    "$id": "https://raw.githubusercontent.com/ManualForArchipelago/Manual/main/schemas/Manual.items.schema.json",
+    "$id": "https://github.com/ManualForArchipelago/Manual:Manual.items.schema.json:20261219",
     "description": "Schema for Manual's items.json",
     "type": ["array", "object"],
     "items": {
@@ -20,7 +20,7 @@
     },
     "definitions": {
         "Item": {
-        "type": "object",
+            "type": "object",
             "properties": {
                 "name": {
                     "description": "The unique name of the item. Do not use () or : in the name",
