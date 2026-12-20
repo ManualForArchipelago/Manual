@@ -17,9 +17,11 @@ def load_data_file(*args) -> dict:
     fname = "/".join(["data", *args])
 
     try:
-        filedata = json.loads(pkgutil.get_data(__name__, fname).decode())
+        data = pkgutil.get_data(__name__, fname)
+        if data is None: raise Exception()
+        filedata = json.loads(data.decode())
     except:
-        filedata = []
+        filedata = {}
 
     return filedata
 
@@ -27,7 +29,9 @@ def load_data_csv(*args) -> list[dict]:
     fname = "/".join(["data", *args])
 
     try:
-        lines = pkgutil.get_data(__name__, fname).decode().splitlines()
+        data = pkgutil.get_data(__name__, fname)
+        if data is None: raise Exception()
+        lines = data.decode().splitlines()
     except:
         lines = []
     filedata = list(csv.DictReader(lines))
@@ -35,7 +39,7 @@ def load_data_csv(*args) -> list[dict]:
     return filedata
 
 def is_option_enabled(multiworld: MultiWorld, player: int, name: str) -> bool:
-    return get_option_value(multiworld, player, name) > 0
+    return bool(get_option_value(multiworld, player, name))
 
 def get_option_value(multiworld: MultiWorld, player: int, name: str) -> Union[int, dict]:
     option = getattr(multiworld.worlds[player].options, name, None)
