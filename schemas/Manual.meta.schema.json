@@ -87,11 +87,19 @@
             "type": "object",
             "properties": {
                 "_comment": {"$ref": "#/definitions/comment"},
-                "rule_builder": {"description": "Should rule_builder be used", "type":["boolean", "null"]},
-                "runGenerationDataValidation": {"description": "Should DataValidation be run for stage_assert_generate", "type":["boolean", "null"]},
-                "runPreFillDataValidation": {"description": "Should DataValidation be run for pre_fill", "type":["boolean", "null"]}
+                "rule_builder": {
+                    "description": "Should rule_builder be used",
+                    "type":["boolean", "null"], "default": null
+                },
+                "runGenerationDataValidation": {
+                    "description": "Should DataValidation be run for stage_assert_generate",
+                    "type":["boolean", "null"], "default": null
+                },
+                "runPreFillDataValidation": {
+                    "description": "Should DataValidation be run for pre_fill",
+                    "type":["boolean", "null"], "default": null
+                }
             }
-
         }
     },
     "definitions": {
