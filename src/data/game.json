@@ -1,5 +1,5 @@
 {
-    "$schema": "https://github.com/ManualForArchipelago/Manual/raw/main/schemas/Manual.game.schema.json",
+    "$schema": "../schemas/Manual.game.schema.json",
     "game": "UltimateMarvelVsCapcom3",
     "creator": "ManualTeam",
 
