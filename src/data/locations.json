@@ -1,5 +1,5 @@
 {
-	"$schema": "https://github.com/ManualForArchipelago/Manual/raw/main/schemas/Manual.locations.schema.json",
+	"$schema": "../schemas/Manual.locations.schema.json",
     "data": [
         {
             "name": "Example_Range decide the amount of items required for this location",
