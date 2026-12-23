@@ -35,5 +35,14 @@
                 }
             }
         }
+    },
+    "feature_flags": {
+        "_comment": ["Used to force enable/disable features",
+                    "true = enabled",
+                    "false = disabled",
+                    "null/_comment it out to leave it to Manual to choose"],
+        "rule_builder": null,
+        "runGenerationDataValidation": null,
+        "runPreFillDataValidation": null
     }
 }
