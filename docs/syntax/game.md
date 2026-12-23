@@ -265,4 +265,7 @@ Starting items can be added based on the result of a toggle yaml option.
     }
   ]
 ```
-In this example, if the "add_bonus_characters" option is set to true in the player's yaml, all of the items in the "Bonus Characters" category will be added to the starting inventory. The "add_bonus_characters" option will need to be defined in the [options.json](https://github.com/ManualForArchipelago/Manual/blob/main/docs/syntax/options.md). 
+In this example, if the "add_bonus_characters" option is set to true in the player's yaml, all of the items in the "Bonus Characters" category will be added to the starting inventory. 
+
+(When `yaml_option` is used, the option key that you provide there will be automatically created as a true/false option for use in the YAML.)
+
