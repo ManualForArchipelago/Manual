@@ -6,19 +6,65 @@ from BaseClasses import MultiWorld, ItemClassification
 from typing import Any, Counter
 
 from .Helpers import convert_string_to_itemclassification
+from .SchemaValidation import validate_json
 
 class ValidationError(Exception):
     pass
 
 class DataValidation():
     game_table: dict[str, Any] = {}
+    game_schema: str|None = None
     item_table: list[dict[str, Any]] = []
+    item_schema: str|None = None
     item_table_with_events: list[dict[str, Any]] = []
-    event_table: list[dict[str, Any]] = []
     location_table: list[dict[str, Any]] = []
-    region_table: dict[str, Any] = {}
+    location_schema: str|None = None
     location_table_with_events: list[dict[str, Any]] = []
     location_name_to_location: dict[str, dict[str, Any]] = {}
+    event_table: list[dict[str, Any]] = []
+    event_schema: str|None = None
+    region_table: dict[str, Any] = {}
+    region_schema: str|None = None
+    category_table: dict[str, Any] = {}
+    category_schema: str|None = None
+    option_table: dict[str, Any] = {}
+    option_schema: str|None = None
+    meta_table: dict[str, Any] = {}
+    meta_schema: str|None = None
+
+    @staticmethod
+    def _validateJsonWithSchema(name: str, data:list|dict, schema: str|None):
+        result = validate_json(name, data, schema)
+        if result:
+            nl = "\n   - "
+            raise ValidationError(f"{name}.json failed to validate using their requested schema with the following error(s): \
+                \n   - {nl.join(result)}")
+
+    @staticmethod
+    def validateGameJsonWithSchema():
+        DataValidation._validateJsonWithSchema("game", DataValidation.game_table, DataValidation.game_schema)
+    @staticmethod
+    def validateItemsJsonWithSchema():
+        DataValidation._validateJsonWithSchema("items", DataValidation.item_table, DataValidation.item_schema)
+    @staticmethod
+    def validateLocationsJsonWithSchema():
+        DataValidation._validateJsonWithSchema("locations", DataValidation.location_table, DataValidation.location_schema)
+    @staticmethod
+    def validateEventJsonWithSchema():
+        DataValidation._validateJsonWithSchema("events", DataValidation.event_table, DataValidation.event_schema)
+    @staticmethod
+    def validateRegionJsonWithSchema():
+        DataValidation._validateJsonWithSchema("regions", DataValidation.region_table, DataValidation.region_schema)
+    @staticmethod
+    def validateCategoryJsonWithSchema():
+        DataValidation._validateJsonWithSchema("categories", DataValidation.category_table, DataValidation.category_schema)
+    @staticmethod
+    def validateOptionJsonWithSchema():
+        DataValidation._validateJsonWithSchema("options", DataValidation.option_table, DataValidation.option_schema)
+    @staticmethod
+    def validateMetaJsonWithSchema():
+        DataValidation._validateJsonWithSchema("meta", DataValidation.meta_table, DataValidation.meta_schema)
+
 
     @staticmethod
     def checkItemNamesInLocationRequires():
@@ -503,6 +549,17 @@ def runPreFillDataValidation(world: World, multiworld: MultiWorld):
 # Called during stage_assert_generate
 def runGenerationDataValidation(cls) -> None:
     validation_errors: list[ValidationError] = []
+
+    # # check that every json can be validated against their schema
+    # run_test(DataValidation.validateGameJsonWithSchema, validation_errors)
+    # run_test(DataValidation.validateItemsJsonWithSchema, validation_errors)
+    # run_test(DataValidation.validateLocationsJsonWithSchema, validation_errors)
+    # run_test(DataValidation.validateEventJsonWithSchema, validation_errors)
+    # run_test(DataValidation.validateRegionJsonWithSchema, validation_errors)
+    # run_test(DataValidation.validateCategoryJsonWithSchema, validation_errors)
+    # run_test(DataValidation.validateOptionJsonWithSchema, validation_errors)
+    # run_test(DataValidation.validateMetaJsonWithSchema, validation_errors)
+
 
     try: DataValidation.checkForMissingItemNames()
     except ValidationError as e: validation_errors.append(e)

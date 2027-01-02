@@ -37,19 +37,36 @@ class ManualFile:
 
         return contents
 
-project_manifest: dict[str, Any] = load_toml("manual.toml")
-game_table: dict[str, Any] = ManualFile('game.json', dict).load() #dict
-item_table: list[dict[str, Any]] = convert_to_list(ManualFile('items.json', list).load(), 'data') #list
-location_table: list[dict[str, Any]] = convert_to_list(ManualFile('locations.json', list).load(), 'data') #list
-event_table: list[dict[str, Any]] = convert_to_list(ManualFile('events.json', list).load(), 'data') #list
-region_table: dict[str, Any] = ManualFile('regions.json', dict).load() #dict
-category_table: dict[str, Any] = ManualFile('categories.json', dict).load() #dict
-option_table: dict[str, Any] = ManualFile('options.json', dict).load() #dict
-meta_table: dict[str, Any] = ManualFile('meta.json', dict).load() #dict
+def get_schema_and_data(data: list|dict, convert_data_to_list_at: str = '') -> tuple[Any, str|None]:
+    schema: str|None
+    if isinstance(data, list):
+        schema = None
+    else:
+        schema = data.pop("$schema", None)
 
-# Removal of schemas in root of tables
-region_table.pop('$schema', '')
-category_table.pop('$schema', '')
+    if convert_data_to_list_at:
+        return convert_to_list(data, convert_data_to_list_at), schema
+
+    return data, schema
+
+game_table: dict[str, Any]
+item_table: list[dict[str, Any]]
+location_table: list[dict[str, Any]]
+event_table: list[dict[str, Any]]
+region_table: dict[str, Any]
+category_table: dict[str, Any]
+option_table: dict[str, Any]
+meta_table: dict[str, Any]
+
+project_manifest: dict[str, Any] = load_toml("manual.toml")
+game_table, game_schema = get_schema_and_data(ManualFile('game.json', dict).load()) #dict
+item_table, item_schema  = get_schema_and_data(ManualFile('items.json', list).load(), 'data') #list
+location_table, location_schema  = get_schema_and_data(ManualFile('locations.json', list).load(), 'data') #list
+event_table, event_schema  = get_schema_and_data(ManualFile('events.json', list).load(), 'data') #list
+region_table, region_schema  = get_schema_and_data(ManualFile('regions.json', dict).load()) #dict
+category_table, category_schema  = get_schema_and_data(ManualFile('categories.json', dict).load()) #dict
+option_table, option_schema = get_schema_and_data(ManualFile('options.json', dict).load()) #dict
+meta_table, meta_schema = get_schema_and_data(ManualFile('meta.json', dict).load()) #dict
 
 # hooks
 game_table = after_load_game_file(game_table)
@@ -63,10 +80,21 @@ meta_table = after_load_meta_file(meta_table)
 
 # seed all of the tables for validation
 DataValidation.game_table = game_table
+DataValidation.game_schema = game_schema
 DataValidation.item_table = item_table
+DataValidation.item_schema = item_schema
 DataValidation.location_table = location_table
+DataValidation.location_schema = location_schema
 DataValidation.event_table = event_table
+DataValidation.event_schema = event_schema
 DataValidation.region_table = region_table
+DataValidation.region_schema = region_schema
+DataValidation.category_table = category_table
+DataValidation.category_schema = category_schema
+DataValidation.option_table = option_table
+DataValidation.option_schema = option_schema
+DataValidation.meta_table = meta_table
+DataValidation.meta_schema = meta_schema
 
 # Add UT's glitch item if required
 if game_table.get("glitches_item_name"):
