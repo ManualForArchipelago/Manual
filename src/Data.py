@@ -2,7 +2,7 @@ import logging
 from typing import Any
 
 from .DataValidation import DataValidation, ValidationError
-from .Helpers import load_data_file as helpers_load_data_file
+from .Helpers import load_data_file as helpers_load_data_file, load_toml
 
 from .hooks.Data import \
     after_load_game_file, \
@@ -58,6 +58,7 @@ category_table: dict[str, Any]
 option_table: dict[str, Any]
 meta_table: dict[str, Any]
 
+project_manifest: dict[str, Any] = load_toml("manual.toml")
 game_table, game_schema = get_schema_and_data(ManualFile('game.json', dict).load()) #dict
 item_table, item_schema  = get_schema_and_data(ManualFile('items.json', list).load(), 'data') #list
 location_table, location_schema  = get_schema_and_data(ManualFile('locations.json', list).load(), 'data') #list
