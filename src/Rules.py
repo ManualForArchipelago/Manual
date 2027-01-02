@@ -67,6 +67,9 @@ def infix_to_postfix(expr: str, location: dict) -> str:
     stack: list[str] = []
     postfix: str = ""
 
+    # remove whitespace on either side of a requires string so the whitespace doesn't trigger the ValueError below
+    expr = expr.strip()
+
     try:
         for c in expr:
             if c.isnumeric():
