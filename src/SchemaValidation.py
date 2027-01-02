@@ -169,14 +169,14 @@ def recursively_fill_schema(current_path: str, current_schema:dict, base_schema:
                 raise NotImplementedError("We dont use non-dict $ref values but if you do please tell the devs about it on Discord")
 
         elif isinstance(value, dict):
-            recursively_fill_schema(current_path, value, base_schema=base_schema)
-            # current_schema[name] = test
+            filled_schema = recursively_fill_schema(current_path, value, base_schema=base_schema)
+            if filled_schema is None: return None
 
         elif isinstance(value, list):
-            for i, val in enumerate(value):
+            for val in value:
                 if isinstance(val, dict):
-                    test = recursively_fill_schema(current_path, val, base_schema)
-                    # current_schema[name][i] = test
+                    filled_schema = recursively_fill_schema(current_path, val, base_schema)
+                    if filled_schema is None: return None
 
     return current_schema
 
