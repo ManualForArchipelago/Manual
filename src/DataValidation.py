@@ -3,11 +3,13 @@ import re
 import json
 from worlds.AutoWorld import World
 from BaseClasses import MultiWorld, ItemClassification
-from typing import Any, Counter
+from typing import Any, Counter, Callable
 
 from .Helpers import convert_string_to_itemclassification
 
 class ValidationError(Exception):
+    def __str__(self) -> str:
+        return "".join(str(arg) for arg in self.args)
     pass
 
 class DataValidation():
@@ -257,7 +259,7 @@ class DataValidation():
     def preFillCheckIfEnoughItemsForValue(world: World, multiworld: MultiWorld):
         from .Helpers import get_items_with_value, get_items_for_player, filter_used_regions
         player = world.player
-        values_requested = {}
+        values_requested: dict[str, int] = {}
         player_regions = []
 
         #Grab all the player's regions
@@ -488,12 +490,18 @@ class DataValidation():
                 raise ValidationError("The region '%s' is set as a non-starting region, but has no regions that connect to it. It will be inaccessible." % nonstarter)
 
 
+def run_test(test: Callable, validation_errors: list[ValidationError], args: list[Any] = []):
+    try:
+        test(*args)
+    except ValidationError as e:
+        e.args = (test.__name__, *e.args)
+        validation_errors.append(e)
+
 def runPreFillDataValidation(world: World, multiworld: MultiWorld):
     validation_errors: list[ValidationError] = []
 
     # check if there is enough items with values
-    try: DataValidation.preFillCheckIfEnoughItemsForValue(world, multiworld)
-    except ValidationError as e: validation_errors.append(e)
+    run_test(DataValidation.preFillCheckIfEnoughItemsForValue, validation_errors, [world, multiworld])
 
     if validation_errors:
         heading = f"ValidationError(s) for pre_fill of {world.game}:";
@@ -504,70 +512,53 @@ def runPreFillDataValidation(world: World, multiworld: MultiWorld):
 def runGenerationDataValidation(cls) -> None:
     validation_errors: list[ValidationError] = []
 
-    try: DataValidation.checkForMissingItemNames()
-    except ValidationError as e: validation_errors.append(e)
+    run_test(DataValidation.checkForMissingItemNames, validation_errors)
 
-    try: DataValidation.checkForMissingLocationNames()
-    except ValidationError as e: validation_errors.append(e)
+    run_test(DataValidation.checkForMissingLocationNames, validation_errors)
 
     # check that requires have correct item names in locations and regions
-    try: DataValidation.checkItemNamesInLocationRequires()
-    except ValidationError as e: validation_errors.append(e)
+    run_test(DataValidation.checkItemNamesInLocationRequires, validation_errors)
 
-    try: DataValidation.checkItemNamesInRegionRequires()
-    except ValidationError as e: validation_errors.append(e)
+    run_test(DataValidation.checkItemNamesInRegionRequires, validation_errors)
 
     # check that region names are valid (i.e., not already defined, etc.)
-    try: DataValidation.checkForInvalidRegionNames()
-    except ValidationError as e: validation_errors.append(e)
+    run_test(DataValidation.checkForInvalidRegionNames, validation_errors)
 
     # check that region names are correct in locations
-    try: DataValidation.checkRegionNamesInLocations()
-    except ValidationError as e: validation_errors.append(e)
+    run_test(DataValidation.checkRegionNamesInLocations, validation_errors)
 
     # check that any classification_count used in items are valid
-    try: DataValidation.checkItemsHasValidClassificationCount()
-    except ValidationError as e: validation_errors.append(e)
+    run_test(DataValidation.checkItemsHasValidClassificationCount, validation_errors)
 
     # check that items that are required by locations and regions are also marked required
-    try: DataValidation.checkItemsThatShouldBeRequired()
-    except ValidationError as e: validation_errors.append(e)
+    run_test(DataValidation.checkItemsThatShouldBeRequired, validation_errors)
 
     # check that regions that are connected to are correct
-    try: DataValidation.checkRegionsConnectingToOtherRegions()
-    except ValidationError as e: validation_errors.append(e)
+    run_test(DataValidation.checkRegionsConnectingToOtherRegions, validation_errors)
 
     # check for duplicate names in items, locations, and regions
-    try: DataValidation.checkForDuplicateItemNames()
-    except ValidationError as e: validation_errors.append(e)
+    run_test(DataValidation.checkForDuplicateItemNames, validation_errors)
 
-    try: DataValidation.checkForDuplicateLocationNames()
-    except ValidationError as e: validation_errors.append(e)
+    run_test(DataValidation.checkForDuplicateLocationNames, validation_errors)
 
     # check that starting items are actually valid starting item definitions
-    try: DataValidation.checkStartingItemsForBadSyntax()
-    except ValidationError as e: validation_errors.append(e)
+    run_test(DataValidation.checkStartingItemsForBadSyntax, validation_errors)
 
     # check that starting items and starting item categories actually exist in the items json
-    try: DataValidation.checkStartingItemsForValidItemsAndCategories()
-    except ValidationError as e: validation_errors.append(e)
+    run_test(DataValidation.checkStartingItemsForValidItemsAndCategories, validation_errors)
 
     # check that placed items are actually valid place item definitions
-    try: DataValidation.checkPlacedItemsAndCategoriesForBadSyntax()
-    except ValidationError as e: validation_errors.append(e)
+    run_test(DataValidation.checkPlacedItemsAndCategoriesForBadSyntax, validation_errors)
 
     # check placed item and item categories for valid options for each
-    try: DataValidation.checkPlacedItemsForValidItems()
-    except ValidationError as e: validation_errors.append(e)
+    run_test(DataValidation.checkPlacedItemsForValidItems, validation_errors)
 
-    try: DataValidation.checkPlacedItemCategoriesForValidItemCategories()
-    except ValidationError as e: validation_errors.append(e)
+    run_test(DataValidation.checkPlacedItemCategoriesForValidItemCategories, validation_errors)
 
     # check for regions that are set as non-starting regions and have no connectors to them (so are unreachable)
-    try: DataValidation.checkForNonStartingRegionsThatAreUnreachable()
-    except ValidationError as e: validation_errors.append(e)
+    run_test(DataValidation.checkForNonStartingRegionsThatAreUnreachable, validation_errors)
 
     if len(validation_errors) > 0:
-        heading = f"ValidationError(s) in {cls.game}:";
+        heading = f"ValidationError(s) in {cls.game}:"
 
         raise Exception("\n\n%s \n\n%s\n\n" % (heading, "\n".join([' - ' + str(validation_error) for validation_error in validation_errors])))
