@@ -215,22 +215,28 @@ def validate_json(json_name:str, data: dict[str, Any]|list[dict[str, Any]]) -> N
             else:
                 return True
         # First we check the type
-        expected_types_raw: str|list[str] = schema.get("type", ["object", "array"])
+        expected_types_raw: str|list[str]|None = schema.get("type")
         expected_types: list[type] = []
 
-        if isinstance(expected_types_raw, str):
-            expected_types_raw = [expected_types_raw]
+        if expected_types_raw is not None:
+            if isinstance(expected_types_raw, str):
+                expected_types_raw = [expected_types_raw]
 
-        for t in expected_types_raw:
-            converted = type_conversion[t]
-            if isinstance(converted, tuple):
-                expected_types.extend(list(converted))
-            else:
-                expected_types.append(converted)
+            for t in expected_types_raw:
+                converted = type_conversion[t]
+                if isinstance(converted, tuple):
+                    expected_types.extend(list(converted))
+                else:
+                    expected_types.append(converted)
 
-        if not isinstance(data, tuple(expected_types)):
-            current_errors.append(f"value of '{path}' is not a valid type (current: {type(data).__name__}), it should be any of the following: [{', '.join(t.__name__ for t in expected_types)}]")
-            return _return()
+            if not isinstance(data, tuple(expected_types)):
+                if len(expected_types) == 1:
+                    type_name = expected_types[0].__name__
+                    type_msg = f"an {type_name}" if type_name == "int" else f"a {type_name}"
+                    current_errors.append(f'Value of {path}: "{data}" is not a valid type ({type(data).__name__}), it should be {type_msg}')
+                else:
+                    current_errors.append(f'Value of {path}: "{data}" is not a valid type ({type(data).__name__}), it should be any of the following: [{", ".join(t.__name__ for t in expected_types)}]')
+                return _return()
 
         nl = "'\n'"
 
@@ -347,12 +353,16 @@ def validate_json(json_name:str, data: dict[str, Any]|list[dict[str, Any]]) -> N
             # 4.B Are all Elements unique if requested
             if schema.get("uniqueItems", False):
                 seen = []
+                duplicated = set()
 
                 for element in data:
-                    if element in data:
-                        current_errors.append(f"Array at '{path}' has duplicated Elements while they are supposed to be unique")
-                        break
+                    if element in seen:
+                        duplicated.add(element)
+                        continue
                     seen.append(element)
+                if duplicated:
+                    current_errors.append(
+                        f"Array at {path} has duplicated Elements while they are supposed to be unique. ['{nl.join(str(e) for e in duplicated)}']")
 
             # 4.C validate that each element of the array fit the items schema is provided
             items_schema: dict[str, Any] | None = schema.get("items")
