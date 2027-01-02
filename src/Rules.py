@@ -216,7 +216,7 @@ def set_rules(world: "ManualWorld", multiworld: MultiWorld, player: int):
 
                 if rule is None:
                     if not rule_class:
-                        logging.warning(f'Warning: Could not find Rule implementation of {func_name}.')
+                        logging.warning(f"Warning: Could not find Rule implementation of {func_name}. To resolve this, either ensure that it returns a requires string and use a return annotation to signify that (i.e., -> str) at the end of the function declaration, or make your non-string rule a dataclass that extends Rule['ManualWorld'].")
                         # By returning None, we're saying "This entire requires string can't be done with a Rule.  Fall back to the pre-rb lambdas"
                         return None
 
