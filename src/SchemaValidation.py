@@ -181,7 +181,13 @@ def recursively_fill_schema(current_path: str, current_schema:dict, base_schema:
     return current_schema
 
 
-def validate_json(json_name:str, data: dict[str, Any]|list[dict[str, Any]]) -> None | list[str]:
+def pattern_msg(pattern:str) -> str:
+    """Take a pattern and check if it can be converted to a known pattern name"""
+    if pattern == "^[0-9]+$":
+        return "Number with no decimal"
+    return pattern
+
+def validate_json(json_name:str, data: dict[str, Any]|list[dict[str, Any]], schema_path: str|None|Path = None) -> None | list[str]:
     """Attempt to validate a json file using its schema.
     return None if it can't get the schema file at all
     return a list of any error found otherwise
@@ -257,12 +263,12 @@ def validate_json(json_name:str, data: dict[str, Any]|list[dict[str, Any]]) -> N
         if enum := schema.get("enum"):
             if data not in enum:
                 splitter = "', "
-                current_errors.append(f"value of '{path}' is not a valid. It should be any of the following: ['{splitter.join(enum)}']")
+                current_errors.append(f'Value of {path}: "{data}" is not a valid. It should be any of the following: ["{splitter.join(str(i) for i in enum)}"]')
                 return _return()
 
         if const := schema.get("const"):
             if data != const:
-                current_errors.append(f"value of '{path}' should be '{const}'")
+                current_errors.append(f'Value of {path}: "{data}" should be "{const}"')
                 return _return()
 
         if (anyOfs := schema.get("anyOf")) is not None:
@@ -275,7 +281,7 @@ def validate_json(json_name:str, data: dict[str, Any]|list[dict[str, Any]]) -> N
                     break
             if not anyOf_found:
                 current_errors.append(
-                    f"Error for '{_path}'. All of its potential schema Errored.\
+                    f"Error for {_path}. All of its potential schema Errored.\
                     \nHere's the list of errors each schema returned:\n'{nl.join(anyOf_errors)}'")
 
         if (allOfs := schema.get("allOf")) is not None:
@@ -287,7 +293,7 @@ def validate_json(json_name:str, data: dict[str, Any]|list[dict[str, Any]]) -> N
                     allOf_found = False
             if not allOf_found:
                 current_errors.append(
-                    f"Error for '{_path}' Some or All of its required schema Errored.\
+                    f"Error for {_path} Some or All of its required schema Errored.\
                     \nHere's the list of errors each schema that failed returned:\n'{nl.join(allOf_errors)}'")
 
         # Third if it can be an object then validate it
@@ -295,16 +301,16 @@ def validate_json(json_name:str, data: dict[str, Any]|list[dict[str, Any]]) -> N
             # 3.A maxItems and minItems
             if (minimum := schema.get("minProperties")) is not None:
                 if len(data) < minimum:
-                    current_errors.append(f"Array at '{path}' has less Properties than expected. ({len(data)} < {minimum})")
+                    current_errors.append(f'Object at {path} has less Properties than expected. ({len(data)} < {minimum})')
             if (maximum := schema.get("maxProperties")) is not None:
                 if len(data) > maximum:
-                    current_errors.append(f"Object at '{path}' has more Properties than expected. ({len(data)} > {maximum})")
+                    current_errors.append(f'Object at {path} has more Properties than expected. ({len(data)} > {maximum})')
 
             # 3.B check its required properties
             required: list[str] = schema.get("required", [])
             missing = [p for p in required if p not in data.keys()]
             if missing:
-                current_errors.append(f"object/dictionary at '{path}' is missing some required property: [{', '.join(missing)}]")
+                current_errors.append(f'Object at {path} is missing some required property: [{", ".join(missing)}]')
 
             # 3.C Check each property recursively
             patternProps: dict[str, dict[str, list[dict[str, Any]]]] | None = schema.get("patternProperties")
@@ -345,10 +351,10 @@ def validate_json(json_name:str, data: dict[str, Any]|list[dict[str, Any]]) -> N
 
                     if not all_pattern_valid:
                         current_errors.append(
-                            f"Property '{_path}' was not valid for all the patterns.\
+                            f"Property {_path} was not valid for all the patterns.\
                             \nHere's the list of errors each pattern that failed returned:\n'{nl.join(pattern_errors)}'")
                 elif not additionalProperties:
-                    current_errors.append(f"Property '{_path}' is not a known/valid Property in the Schema and 'additionalProperties' are disabled.\
+                    current_errors.append(f"Property {_path} is not a known/valid Property in the Schema and 'additionalProperties' are disabled.\
                         \nYou might've made a typo.")
 
         # Fourth if it can be an array then validate it
@@ -356,10 +362,10 @@ def validate_json(json_name:str, data: dict[str, Any]|list[dict[str, Any]]) -> N
             # 4.A maxItems and minItems
             if (minimum := schema.get("minItems")) is not None:
                 if len(data) < minimum:
-                    current_errors.append(f"Array at '{path}' has less Elements than expected. ({len(data)} < {minimum})")
+                    current_errors.append(f"Array at {path} has less Elements than expected. ({len(data)} < {minimum})")
             if (maximum := schema.get("maxItems")) is not None:
                 if len(data) > maximum:
-                    current_errors.append(f"Array at '{path}' has more Elements than expected. ({len(data)} > {maximum})")
+                    current_errors.append(f"Array at {path} has more Elements than expected. ({len(data)} > {maximum})")
 
             # 4.B Are all Elements unique if requested
             if schema.get("uniqueItems", False):
@@ -379,7 +385,10 @@ def validate_json(json_name:str, data: dict[str, Any]|list[dict[str, Any]]) -> N
             items_schema: dict[str, Any] | None = schema.get("items")
             if items_schema is not None:
                 for i, element in enumerate(data):
-                    validate_data(element, items_schema, path + f"[{i}]")
+                    _path = path + f"[{i}]"
+                    if isinstance(element, dict) and (_name := element.get("name", None)) is not None:
+                        _path = path + f"['{_name}']"
+                    validate_data(element, items_schema, _path)
 
             # 4.D check that the array contains at least 1 element as requested/if requested
             contains_schema: dict[str, Any] | None = schema.get("contains")
@@ -387,7 +396,10 @@ def validate_json(json_name:str, data: dict[str, Any]|list[dict[str, Any]]) -> N
                 found_one = False
                 contains_errors = []
                 for i, element in enumerate(data):
-                    result = validate_data(element, contains_schema, path + f"[{i}]", True)
+                    _path = path + f"[{i}]"
+                    if isinstance(element, dict) and (_name := element.get("name", None)) is not None:
+                        _path = path + f"['{_name}']"
+                    result = validate_data(element, contains_schema, _path, True)
                     if result is None: continue
                     if not result:
                         found_one = True
@@ -396,7 +408,7 @@ def validate_json(json_name:str, data: dict[str, Any]|list[dict[str, Any]]) -> N
                         contains_errors.extend(result)
                 if not found_one:
                     current_errors.append(
-                        f"Array at '{path}' does not contains an element that fit the required format.\
+                        f"Array at {path} does not contains an element that fit the required format.\
                         \nHere's the list of error(s) each element returned:\n'{nl.join(contains_errors)}'")
 
         # Fifth if its a number test it
@@ -404,35 +416,35 @@ def validate_json(json_name:str, data: dict[str, Any]|list[dict[str, Any]]) -> N
             # 5.A maximum, exclusiveMaximum, minimum and exclusiveMinimum
             if (minimum := schema.get("minimum")) is not None:
                 if not data >= minimum:
-                    current_errors.append(f"Number at '{path}' is bigger than expected. ({data} must be >= {minimum})")
+                    current_errors.append(f"Number at {path}: '{data}' is bigger than expected. ({data} must be >= '{minimum}')")
             if (minimum := schema.get("exclusiveMinimum")) is not None:
                 if not data > minimum:
-                    current_errors.append(f"Number at '{path}' is bigger than expected. ({data} must be > {minimum})")
+                    current_errors.append(f"Number at {path}: '{data}' is bigger than expected. ({data} must be > '{minimum}')")
             if (maximum := schema.get("maximum")) is not None:
                 if not data <= maximum:
-                    current_errors.append(f"Number at '{path}' is smaller than expected. ({data} must be <= {maximum})")
+                    current_errors.append(f"Number at {path}: '{data}' is smaller than expected. ({data} must be <= '{maximum}')")
             if (maximum := schema.get("exclusiveMaximum")) is not None:
                 if not data < maximum:
-                    current_errors.append(f"Number at '{path}' is smaller than expected. ({data} must be < {maximum})")
+                    current_errors.append(f"Number at {path}: '{data}' is smaller than expected. ({data} must be < '{maximum}')")
             # 5.B check multipleOf
             if (multipleOf := schema.get("multipleOf")) is not None:
                 if data % float(multipleOf) != 0:
-                    current_errors.append(f"Number at '{path}' should be a multiple of {multipleOf}")
+                    current_errors.append(f"Number at {path}: '{data}' should be a multiple of '{multipleOf}'.")
 
         elif isinstance(data, str):
             # 6.A maximum, exclusiveMaximum, minimum and exclusiveMinimum
             if (minimum := schema.get("minLength")) is not None:
                 if not len(data) >= minimum:
-                    current_errors.append(f"String at '{path}' is bigger than expected. (Length must be >= {minimum})")
+                    current_errors.append(f'String at {path}: "{data}" is bigger than expected. (Length must be >= \'{minimum}\')')
             if (maximum := schema.get("maxLength")) is not None:
                 if not len(data) <= maximum:
-                    current_errors.append(f"String at '{path}' is smaller than expected. (Length must be <= {maximum})")
+                    current_errors.append(f'String at {path}: "{data}" is smaller than expected. (Length must be <= \'{maximum}\')')
             # 6.B validate against provided pattern
             if (pattern := schema.get("pattern")) is not None:
                 compiled = re.compile(pattern)
                 match = compiled.search(data)
                 if match is None:
-                    current_errors.append(f"String at '{path}' does not fit the partern requested ({pattern})")
+                    current_errors.append(f'String at {path}: "{data}" does not fit the partern requested ({pattern_msg(pattern)}).')
         return _return()
 
     validate_data(data, main_schema)
