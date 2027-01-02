@@ -7,12 +7,22 @@ from typing import Any
 from .Helpers import format_to_valid_identifier
 
 
-def remove_root_from_path(path: str) -> Path:
+def remove_root_from_path(path: str|Path) -> Path:
+    """Removes the path to this apworld from the given path"""
     full_path = Path(path).resolve()
     root_path = Path(__file__).resolve().parent
     return full_path.relative_to(root_path)
 
-def check_if_path_is_local(path: str, base: str = "") -> None|Path:
+def check_if_path_is_local(path: str|Path|None, base: str = "") -> None|Path:
+    if path is None:
+        return None
+    if isinstance(path, str):
+        path = path.strip().lower()
+
+    path = Path(path)
+    if path.as_posix().startswith(("http:/", "https:/", "ftp:/")):
+        return None
+
     if not base:
         root = Path(__file__).resolve().parent
         data_dir = root / "data"
@@ -20,10 +30,7 @@ def check_if_path_is_local(path: str, base: str = "") -> None|Path:
         root = Path(base).resolve()
         data_dir = root
 
-    path = path.strip().lower()
-    if path.startswith("http://") or path.startswith("https://"):
-        return None
-    schema_path = (data_dir / Path(path)).resolve()
+    schema_path = (data_dir / path).resolve()
 
     if not schema_path.is_relative_to(root):
         return None
@@ -43,16 +50,15 @@ def get_schema_path_from_json(data: dict[str, Any]| list[dict[str,Any]], current
         else:
             root = Path(__file__).resolve().parent
             root = root / "schemas"
-        fallback_path = root / f"Manual.{fallback_name.lstrip('Manual.').rstrip('.json')}.schema.json"
+        fallback_path = root / f"Manual.{fallback_name.removeprefix('Manual.').removesuffix('.json').removesuffix('.schema')}.schema.json"
         return fallback_path
     return None
 
 
-def get_schema_for_file(data: dict[str, Any]| list[dict[str,Any]], current_dir: str = "", fallback_name: str|None = None) -> tuple[str, dict[str, Any]] | None:
-    path = get_schema_path_from_json(data, current_dir, fallback_name)
+def get_schema_at_path(path: Path|str|None) -> dict[str, Any] | None:
     if path is None: return None
 
-    fpath = remove_root_from_path(str(path))
+    fpath = remove_root_from_path(path)
     filedata: None|dict[str, Any] = None
     try:
         fdata = pkgutil.get_data(__name__, str(fpath))
@@ -61,28 +67,31 @@ def get_schema_for_file(data: dict[str, Any]| list[dict[str,Any]], current_dir: 
     except:
         pass
     if filedata is not None:
-        return str(path), filedata
+        return filedata
     return None
 
 
-known_schema: dict[str, dict[str, Any]] = {}
-def get_schema(path:str|Path, current_dir: str = "", fallback = None) -> dict[str, Any] | None:
-    if isinstance(path, Path):
-        local_path = str(path)
-    else:
-        local_path = path
+known_schema: dict[str, dict[str, Any]|None] = {}
+def get_schema(path:str|Path|None) -> dict[str, Any] | None:
+    """Get a schema with all its $ref replaced with the actual data
 
-    valid_path = format_to_valid_identifier(str(remove_root_from_path(local_path)))
+    Returns:
+        dict[str, Any]: Filled Schema
+        | None: Referenced Schema is non-local or Empty
+    """
+    path = check_if_path_is_local(path)
+    if path is None: return None
 
-    if valid_path in known_schema.keys():
-        return known_schema.get(valid_path)
-    else:
-        result = get_schema_for_file({"$schema": str(local_path)}, current_dir, fallback)
-        if result is None: return None
-        filled_schema = recursively_fill_schema(*result, base_schema=result[1])
-        if filled_schema is None: return None
-        known_schema[valid_path] = filled_schema
-        return known_schema[valid_path]
+    valid_path = format_to_valid_identifier(str(remove_root_from_path(str(path))))
+
+    if valid_path not in known_schema.keys():
+        schema = get_schema_at_path(path)
+        if schema is None: return None
+        known_schema[valid_path] = schema # assigned here so we don't get infinite recursion if schema A -> B -> A
+        schema = recursively_fill_schema(str(path), schema, base_schema=schema)
+        known_schema[valid_path] = schema # also assigned here so a None result can be remembered
+        if schema is None: return None
+    return known_schema.get(valid_path, None)
 
 def handle_ref(ref:str, current_path: str, current_schema:dict, base_schema:dict) -> tuple[str, Any] | None:
     """Analyze a $ref path and return its referenced data
@@ -102,11 +111,10 @@ def handle_ref(ref:str, current_path: str, current_schema:dict, base_schema:dict
         if reference[0] == "": #local
             current_schema = base_schema
         else: # other file
-            if reference[0].startswith("http://") or reference[0].startswith("https://"):
+            if reference[0].startswith(("http://", "https://", "ftp://")):
                 return None
-            relative_path: Path = Path(current_path) / reference[0]
-            return_path = str(relative_path)
-            result = get_schema(return_path, fallback=relative_path.stem)
+            relative_path: Path = Path(current_path).parent / reference[0]
+            result = get_schema(relative_path)
             if result is None: return None
             current_schema = result
         ref = reference[1]
@@ -178,13 +186,16 @@ def validate_json(json_name:str, data: dict[str, Any]|list[dict[str, Any]]) -> N
     return None if it can't get the schema file at all
     return a list of any error found otherwise
     """
-    _schema_path = get_schema_path_from_json(data=data, fallback_name=json_name)
-    if _schema_path is None: return None
-    schema_path = _schema_path
+    json_name = f"{json_name.removeprefix('Manual.').removesuffix('.json').removesuffix('.schema')}.json"
+    schema_path = check_if_path_is_local(schema_path) # done here for the error below
+    if schema_path is None:
+        schema_path = get_schema_path_from_json(data=data, fallback_name=json_name)
+    if schema_path is None: return None
+    _schema_path = schema_path
     try:
-        _main_schema = get_schema(schema_path, fallback=json_name)
+        _main_schema = get_schema(schema_path)
         if _main_schema is None:
-            logging.warning(f"Some or all of the requested schema(s) at {remove_root_from_path(str(_schema_path))} are non-local and thus are not validated")
+            logging.warning(f"Some or all of the requested schema(s) at {remove_root_from_path(str(_schema_path))} are non-local or invalid and thus validation of {json_name} is skipped")
             return None
         main_schema = _main_schema
     except Exception as ex:
